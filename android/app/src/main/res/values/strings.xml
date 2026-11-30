@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Pharma Detailing</string>
+    <string name="title_activity_main">Pharma Detailing</string>
+    <string name="package_name">com.marvynmedia.nysuspharma</string>
+    <string name="custom_url_scheme">com.marvynmedia.nysuspharma</string>
+</resources>

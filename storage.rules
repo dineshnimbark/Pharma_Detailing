@@ -1,0 +1,66 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isVerifiedUser() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'dinesh.mvaishnav@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerifiedUser() &&
+        firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isAllowedSlideMime() {
+      return request.resource.contentType in [
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+        'application/pdf',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'application/json'
+      ];
+    }
+
+    // Default deny everything outside explicitly governed paths
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Published pharmaceutical detailing assets (Read-only for verified team reps; Write strictly Admin)
+    match /published/{productId}/{fileName} {
+      allow read: if isVerifiedUser();
+      allow write: if isAdmin()
+        && productId.matches('^[a-zA-Z0-9_\\-]+$')
+        && fileName.size() <= 180
+        && request.resource.size > 0
+        && request.resource.size <= 25 * 1024 * 1024
+        && isAllowedSlideMime();
+      allow delete: if isAdmin();
+    }
+
+    // Release manifests (Read-only for verified reps; Write strictly Admin)
+    match /manifests/{fileName} {
+      allow read: if isVerifiedUser();
+      allow write: if isAdmin()
+        && fileName.size() <= 128
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType == 'application/json';
+      allow delete: if isAdmin();
+    }
+
+    // Draft / unapproved staging assets (Invisible to field reps; Admin only)
+    match /drafts/{productId}/{fileName} {
+      allow read, write, delete: if isAdmin()
+        && productId.matches('^[a-zA-Z0-9_\\-]+$')
+        && (request.resource == null || (request.resource.size <= 25 * 1024 * 1024 && isAllowedSlideMime()));
+    }
+  }
+}

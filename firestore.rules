@@ -1,0 +1,395 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net — Default Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'dinesh.mvaishnav@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() ||
+        (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidPrescribingInfo(pi) {
+      return pi is map &&
+        pi.keys().hasAll(['indications', 'dosage', 'contraindications', 'adverseEvents', 'storage']) &&
+        pi.keys().hasOnly(['indications', 'dosage', 'contraindications', 'adverseEvents', 'storage']) &&
+        isValidString(pi.indications, 0, 1500) &&
+        isValidString(pi.dosage, 0, 1500) &&
+        isValidString(pi.contraindications, 0, 1500) &&
+        isValidString(pi.adverseEvents, 0, 1500) &&
+        isValidString(pi.storage, 0, 500);
+    }
+
+    function isValidAdminRole(data, targetUid) {
+      return data.keys().hasAll(['uid', 'email', 'grantedAt', 'grantedBy']) &&
+        data.keys().hasOnly(['uid', 'email', 'grantedAt', 'grantedBy']) &&
+        isValidId(data.uid) &&
+        data.uid == targetUid &&
+        isValidString(data.email, 3, 254) &&
+        data.grantedAt is timestamp &&
+        isValidId(data.grantedBy) &&
+        data.grantedBy == request.auth.uid;
+    }
+
+    function isValidUserProfile(data, targetUid) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'active', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == targetUid &&
+        isValidString(data.displayName, 1, 120) &&
+        isValidString(data.email, 3, 254) &&
+        data.role in ['admin', 'rep'] &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data, targetProductId) {
+      return data.keys().hasAll([
+          'productId', 'productName', 'molecule', 'therapeuticClass', 'summary',
+          'specialties', 'thumbnailPath', 'prescribingInfo', 'version',
+          'active', 'published', 'publishedAt', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'productId', 'productName', 'molecule', 'therapeuticClass', 'summary',
+          'specialties', 'thumbnailPath', 'prescribingInfo', 'version',
+          'active', 'published', 'publishedAt', 'updatedAt', 'updatedBy'
+        ]) &&
+        isValidId(data.productId) &&
+        data.productId == targetProductId &&
+        isValidString(data.productName, 1, 120) &&
+        isValidString(data.molecule, 1, 240) &&
+        isValidString(data.therapeuticClass, 0, 160) &&
+        isValidString(data.summary, 0, 1000) &&
+        data.specialties is list &&
+        data.specialties.size() >= 1 &&
+        data.specialties.size() <= 7 &&
+        data.specialties.hasOnly(['CP', 'PEDIA', 'ENDO', 'DIABETO', 'CARDIO', 'GYN', 'GP']) &&
+        isValidString(data.thumbnailPath, 0, 300) &&
+        isValidPrescribingInfo(data.prescribingInfo) &&
+        data.version is number &&
+        data.version >= 1 &&
+        data.active is bool &&
+        data.published is bool &&
+        data.publishedAt is timestamp &&
+        data.updatedAt is timestamp &&
+        isValidId(data.updatedBy) &&
+        data.updatedBy == request.auth.uid;
+    }
+
+    function isValidPresentationItem(data, targetItemId) {
+      return data.keys().hasAll([
+          'itemId', 'productId', 'title', 'fileType', 'originalFileName',
+          'mimeType', 'storagePath', 'thumbnailPath', 'width', 'height',
+          'sortOrder', 'pageCount', 'checksum', 'published', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'itemId', 'productId', 'title', 'fileType', 'originalFileName',
+          'mimeType', 'storagePath', 'thumbnailPath', 'width', 'height',
+          'sortOrder', 'pageCount', 'checksum', 'published', 'updatedAt', 'updatedBy'
+        ]) &&
+        isValidId(data.itemId) &&
+        data.itemId == targetItemId &&
+        isValidId(data.productId) &&
+        isValidString(data.title, 1, 180) &&
+        data.fileType in ['image', 'pdf-page', 'pptx-slide', 'clinical-deck'] &&
+        isValidString(data.originalFileName, 1, 200) &&
+        isValidString(data.mimeType, 3, 80) &&
+        isValidString(data.storagePath, 0, 300) &&
+        isValidString(data.thumbnailPath, 0, 300) &&
+        data.width is number && data.width >= 1 && data.width <= 12000 &&
+        data.height is number && data.height >= 1 && data.height <= 12000 &&
+        data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+        data.pageCount is number && data.pageCount >= 1 && data.pageCount <= 500 &&
+        isValidString(data.checksum, 64, 64) &&
+        data.checksum.matches('^[a-f0-9]{64}$') &&
+        data.published is bool &&
+        data.updatedAt is timestamp &&
+        isValidId(data.updatedBy) &&
+        data.updatedBy == request.auth.uid;
+    }
+
+    function isValidSlidePayload(data, targetItemId) {
+      return data.keys().hasAll([
+          'itemId', 'productId', 'mimeType', 'imageDataUrl', 'thumbnailDataUrl',
+          'checksum', 'published', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'itemId', 'productId', 'mimeType', 'imageDataUrl', 'thumbnailDataUrl',
+          'checksum', 'published', 'updatedAt', 'updatedBy'
+        ]) &&
+        isValidId(data.itemId) &&
+        data.itemId == targetItemId &&
+        isValidId(data.productId) &&
+        isValidString(data.mimeType, 3, 80) &&
+        isValidString(data.imageDataUrl, 20, 750000) &&
+        isValidString(data.thumbnailDataUrl, 20, 150000) &&
+        isValidString(data.checksum, 64, 64) &&
+        data.checksum.matches('^[a-f0-9]{64}$') &&
+        data.published is bool &&
+        data.updatedAt is timestamp &&
+        isValidId(data.updatedBy) &&
+        data.updatedBy == request.auth.uid;
+    }
+
+    function isValidLibraryVersion(data, targetVersionId) {
+      return data.keys().hasAll([
+          'versionId', 'version', 'productCount', 'slideCount',
+          'manifestPath', 'notes', 'published', 'publishedAt', 'publishedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'versionId', 'version', 'productCount', 'slideCount',
+          'manifestPath', 'notes', 'published', 'publishedAt', 'publishedBy'
+        ]) &&
+        isValidId(data.versionId) &&
+        data.versionId == targetVersionId &&
+        isValidString(data.version, 1, 32) &&
+        data.version.matches('^[0-9]+\\.[0-9]+\\.[0-9]+$') &&
+        data.productCount is number && data.productCount >= 0 && data.productCount <= 5000 &&
+        data.slideCount is number && data.slideCount >= 0 && data.slideCount <= 50000 &&
+        isValidString(data.manifestPath, 0, 300) &&
+        isValidString(data.notes, 0, 500) &&
+        data.published is bool &&
+        data.publishedAt is timestamp &&
+        isValidId(data.publishedBy) &&
+        data.publishedBy == request.auth.uid;
+    }
+
+    function isValidAppBranding(data, targetConfigId) {
+      return data.keys().hasAll([
+          'configId', 'companyName', 'logoDataUrl', 'logoMimeType', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'configId', 'companyName', 'logoDataUrl', 'logoMimeType', 'updatedAt', 'updatedBy'
+        ]) &&
+        isValidId(data.configId) &&
+        data.configId == targetConfigId &&
+        isValidString(data.companyName, 1, 120) &&
+        isValidString(data.logoDataUrl, 0, 350000) &&
+        isValidString(data.logoMimeType, 0, 80) &&
+        data.updatedAt is timestamp &&
+        isValidId(data.updatedBy) &&
+        data.updatedBy == request.auth.uid;
+    }
+
+    // 3. /admins/{userId} — Trusted Admin RBAC Registry (Strictly Private)
+    match /admins/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrapAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidAdminRole(incoming(), userId) &&
+        incoming().grantedAt == request.time &&
+        isAdmin();
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(userId) && userId != request.auth.uid && isAdmin();
+    }
+
+    // 4. /users/{userId} — Team Profiles with Strict PII Isolation & Anti-Escalation
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrapAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (isOwner(userId) && incoming().role == 'rep' && incoming().active == true && incoming().email == request.auth.token.email) ||
+          isAdmin()
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isOwner(userId) && incoming().role == existing().role && incoming().active == existing().active && incoming().email == existing().email && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])) ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'active', 'updatedAt']) && isAdmin())
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && isAdmin();
+    }
+
+    // 5. /products/{productId} — Published Non-PII Pharmaceutical Catalog (Admin-Only Writes)
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (
+        resource == null || (existing().published == true && existing().active == true) || isAdmin()
+      );
+      allow list: if (resource.data.published == true && resource.data.active == true) || isBootstrapAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(productId) &&
+        isValidProduct(incoming(), productId) &&
+        incoming().publishedAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(productId) &&
+        isValidProduct(incoming(), productId) &&
+        incoming().productId == existing().productId &&
+        (incoming().publishedAt == existing().publishedAt || incoming().publishedAt == request.time) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'productName', 'molecule', 'therapeuticClass', 'summary',
+          'specialties', 'thumbnailPath', 'prescribingInfo', 'version',
+          'active', 'published', 'publishedAt', 'updatedAt', 'updatedBy'
+        ]) &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(productId) && isAdmin();
+    }
+
+    // 6. /presentationItems/{itemId} — Published Ordered Slides & SHA-256 Checksums (Admin-Only Writes)
+    match /presentationItems/{itemId} {
+      allow get: if isValidId(itemId) && (
+        resource == null || existing().published == true || isAdmin()
+      );
+      allow list: if resource.data.published == true || isBootstrapAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(itemId) &&
+        isValidPresentationItem(incoming(), itemId) &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        exists(/databases/$(database)/documents/products/$(incoming().productId));
+
+      allow update: if isVerifiedUser() &&
+        isValidId(itemId) &&
+        isValidPresentationItem(incoming(), itemId) &&
+        incoming().itemId == existing().itemId &&
+        incoming().productId == existing().productId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'fileType', 'originalFileName', 'mimeType',
+          'storagePath', 'thumbnailPath', 'width', 'height',
+          'sortOrder', 'pageCount', 'checksum', 'published',
+          'updatedAt', 'updatedBy'
+        ]) &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(itemId) && isAdmin();
+    }
+
+    // 7. /slidePayloads/{itemId} — Published Slide Image Payloads for Direct Tablet Sync (Admin-Only Writes)
+    match /slidePayloads/{itemId} {
+      allow get: if isValidId(itemId) && (
+        resource == null || existing().published == true || isAdmin()
+      );
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(itemId) &&
+        isValidSlidePayload(incoming(), itemId) &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        exists(/databases/$(database)/documents/presentationItems/$(itemId));
+
+      allow update: if isVerifiedUser() &&
+        isValidId(itemId) &&
+        isValidSlidePayload(incoming(), itemId) &&
+        incoming().itemId == existing().itemId &&
+        incoming().productId == existing().productId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'mimeType', 'imageDataUrl', 'thumbnailDataUrl',
+          'checksum', 'published', 'updatedAt', 'updatedBy'
+        ]) &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(itemId) && isAdmin();
+    }
+
+    // 8. /libraryVersions/{versionId} — Published Library Release Manifests (Admin-Only Writes)
+    match /libraryVersions/{versionId} {
+      allow get: if isValidId(versionId) && (
+        resource == null || existing().published == true || isAdmin()
+      );
+      allow list: if resource.data.published == true || isBootstrapAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(versionId) &&
+        isValidLibraryVersion(incoming(), versionId) &&
+        incoming().publishedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(versionId) &&
+        isValidLibraryVersion(incoming(), versionId) &&
+        incoming().versionId == existing().versionId &&
+        incoming().version == existing().version &&
+        incoming().publishedAt == existing().publishedAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'productCount', 'slideCount', 'manifestPath', 'notes', 'published', 'publishedBy'
+        ]) &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(versionId) && isAdmin();
+    }
+
+    // 9. /appConfig/{configId} — Customizable App Name & Company Logo Sync (Admin-Only Writes)
+    match /appConfig/{configId} {
+      allow get: if isValidId(configId) && (configId == 'branding' || isAdmin());
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(configId) &&
+        isValidAppBranding(incoming(), configId) &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(configId) &&
+        isValidAppBranding(incoming(), configId) &&
+        incoming().configId == existing().configId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'companyName', 'logoDataUrl', 'logoMimeType', 'updatedAt', 'updatedBy'
+        ]) &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(configId) && isAdmin();
+    }
+  }
+}

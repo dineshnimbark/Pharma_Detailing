@@ -1,0 +1,501 @@
+{
+  "entities": {
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Trusted administrator grant document authorizing write access to pharmaceutical catalog collections.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the administrator"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified email address of the administrator"
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted"
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the administrator who issued the grant"
+        }
+      },
+      "required": ["uid", "email", "grantedAt", "grantedBy"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated team member profile with role separation between admin and medical representative (rep).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name of the team member"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Private email address (PII restricted to owner and admin)"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "rep"],
+          "description": "Role-based access control level"
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the team member account is active"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp"
+        }
+      },
+      "required": ["uid", "displayName", "email", "role", "active", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Pharmaceutical product detailing record assigned to one or more specialties.",
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Stable unique product identifier"
+        },
+        "productName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Brand name of the pharmaceutical product"
+        },
+        "molecule": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240,
+          "description": "Active molecule and formulation composition"
+        },
+        "therapeuticClass": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Therapeutic category"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Clinical positioning summary"
+        },
+        "specialties": {
+          "type": "array",
+          "description": "Assigned specialty codes (CP, PEDIA, ENDO, DIABETO, CARDIO, GYN, GP)"
+        },
+        "thumbnailPath": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Cloud Storage path for product thumbnail"
+        },
+        "prescribingInfo": {
+          "type": "object",
+          "description": "Structured prescribing disclosures (indications, dosage, contraindications, adverseEvents, storage)"
+        },
+        "version": {
+          "type": "number",
+          "description": "Monotonically increasing product content version"
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the product is active in field detailing"
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether the product is approved and published for field reps"
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest publication"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest modification"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Admin UID who performed the update"
+        }
+      },
+      "required": [
+        "productId",
+        "productName",
+        "molecule",
+        "therapeuticClass",
+        "summary",
+        "specialties",
+        "thumbnailPath",
+        "prescribingInfo",
+        "version",
+        "active",
+        "published",
+        "publishedAt",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "PresentationItem": {
+      "title": "PresentationItem",
+      "description": "Single ordered presentation slide or converted page linked to a product with SHA-256 checksum.",
+      "type": "object",
+      "properties": {
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique presentation item ID"
+        },
+        "productId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent product ID"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180,
+          "description": "Slide title"
+        },
+        "fileType": {
+          "type": "string",
+          "enum": ["image", "pdf-page", "pptx-slide", "clinical-deck"],
+          "description": "Source asset classification"
+        },
+        "originalFileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Original source filename"
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80,
+          "description": "MIME type of the stored slide asset"
+        },
+        "storagePath": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Firebase Cloud Storage object path for the high-res slide"
+        },
+        "thumbnailPath": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Firebase Cloud Storage object path for the slide thumbnail"
+        },
+        "width": {
+          "type": "number",
+          "description": "Intrinsic pixel width"
+        },
+        "height": {
+          "type": "number",
+          "description": "Intrinsic pixel height"
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Explicit admin-defined 0-based slide order"
+        },
+        "pageCount": {
+          "type": "number",
+          "description": "Page count represented by this item"
+        },
+        "checksum": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 hex digest for incremental sync verification"
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether the item is published to field reps"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest modification"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Admin UID who published this item"
+        }
+      },
+      "required": [
+        "itemId",
+        "productId",
+        "title",
+        "fileType",
+        "originalFileName",
+        "mimeType",
+        "storagePath",
+        "thumbnailPath",
+        "width",
+        "height",
+        "sortOrder",
+        "pageCount",
+        "checksum",
+        "published",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "LibraryVersion": {
+      "title": "LibraryVersion",
+      "description": "Versioned library release manifest enabling tablets to detect incremental updates.",
+      "type": "object",
+      "properties": {
+        "versionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique version document identifier"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "description": "Semantic library version (e.g., 1.0.1)"
+        },
+        "productCount": {
+          "type": "number",
+          "description": "Total active published products in this release"
+        },
+        "slideCount": {
+          "type": "number",
+          "description": "Total published presentation slides in this release"
+        },
+        "manifestPath": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Storage path to optional JSON release manifest"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Release summary notes"
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether this release is visible to field tablets"
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server publication timestamp"
+        },
+        "publishedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Admin UID who published the release"
+        }
+      },
+      "required": [
+        "versionId",
+        "version",
+        "productCount",
+        "slideCount",
+        "manifestPath",
+        "notes",
+        "published",
+        "publishedAt",
+        "publishedBy"
+      ]
+    },
+    "SlidePayload": {
+      "title": "SlidePayload",
+      "description": "Compressed offline-ready slide image and thumbnail payload stored directly in Firestore so tablet sync works immediately without requiring Cloud Storage bucket activation.",
+      "type": "object",
+      "properties": {
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Presentation item ID matching /presentationItems/{itemId}"
+        },
+        "productId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent product ID matching /products/{productId}"
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80,
+          "description": "MIME type of the encoded slide payload (e.g., image/webp or image/jpeg)"
+        },
+        "imageDataUrl": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 750000,
+          "description": "Base64 data URL of the optimized high-resolution slide image"
+        },
+        "thumbnailDataUrl": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 150000,
+          "description": "Base64 data URL of the slide thumbnail preview"
+        },
+        "checksum": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 hex digest of the decoded slide image bytes"
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether this slide payload is published for field tablet download"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Admin UID who uploaded this slide payload"
+        }
+      },
+      "required": [
+        "itemId",
+        "productId",
+        "mimeType",
+        "imageDataUrl",
+        "thumbnailDataUrl",
+        "checksum",
+        "published",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "AppBranding": {
+      "title": "AppBranding",
+      "description": "Admin-customizable application name and company logo synced across all Medical Representative tablets.",
+      "type": "object",
+      "properties": {
+        "configId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Configuration document ID (e.g., branding)"
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Customized application and company display name"
+        },
+        "logoDataUrl": {
+          "type": "string",
+          "maxLength": 350000,
+          "description": "Optimized PNG/WEBP data URL of the uploaded company logo (empty string for default emblem)"
+        },
+        "logoMimeType": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "MIME type of the company logo (image/png, image/webp, or image/jpeg)"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest branding update"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Admin UID who updated the application branding"
+        }
+      },
+      "required": [
+        "configId",
+        "companyName",
+        "logoDataUrl",
+        "logoMimeType",
+        "updatedAt",
+        "updatedBy"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Trusted administrator access grants"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profiles with owner/admin PII isolation"
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Published and draft pharmaceutical product metadata"
+    },
+    "/presentationItems/{itemId}": {
+      "schema": { "$ref": "#/entities/PresentationItem" },
+      "description": "Ordered presentation slide metadata and SHA-256 checksums"
+    },
+    "/slidePayloads/{itemId}": {
+      "schema": { "$ref": "#/entities/SlidePayload" },
+      "description": "Compressed high-res slide payloads for direct Firestore-to-tablet sync"
+    },
+    "/libraryVersions/{versionId}": {
+      "schema": { "$ref": "#/entities/LibraryVersion" },
+      "description": "Published library version records for incremental tablet sync"
+    },
+    "/appConfig/{configId}": {
+      "schema": { "$ref": "#/entities/AppBranding" },
+      "description": "Admin-customized application name and company logo synced to MR tablets"
+    }
+  }
+}
